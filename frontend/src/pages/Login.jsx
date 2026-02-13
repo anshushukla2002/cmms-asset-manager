@@ -1,68 +1,104 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import axios from "axios";
-import { Lock, User, Server } from "lucide-react";
+import { Lock, User, Server, AlertTriangle, Loader2 } from "lucide-react";
 
-const Login = ({ onLogin }) => {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+const Login = () => {
+  const [formData, setFormData] = useState({ username: "", password: "" });
+  const [error, setError] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async (e) => {
+  // --- SECURITY: WIPE & TRAP ---
+  useEffect(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    
+    // Push dummy state to trap "Back" button
+    window.history.pushState(null, null, window.location.href);
+    window.onpopstate = function () {
+        window.history.go(1);
+    };
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    setError(null);
+    setIsLoading(true);
 
     try {
-      const res = await axios.post("http://localhost:5000/api/auth/login", {
-        username,
-        password,
-      });
-
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
+      const res = await axios.post("/api/auth/login", formData);
       
-      if(onLogin) onLogin(res.data.user);
+      // Save to RAM (Session) ONLY
+      sessionStorage.setItem("token", res.data.token);
+      sessionStorage.setItem("user", JSON.stringify(res.data.user));
+      
+      // HARD REDIRECT to Dashboard (Starts fresh history)
+      window.location.replace("/dashboard");
       
     } catch (err) {
-      console.error(err);
-      setError("Access Denied: Check Username/Password");
+      const msg = err.response?.data?.error || "Connection to Server Failed";
+      setError(msg);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <div className="h-screen w-full flex items-center justify-center bg-[#050b14] relative overflow-hidden">
-      <div className="z-10 bg-black/40 backdrop-blur-xl border border-white/10 p-8 rounded-2xl w-96 shadow-2xl">
-        <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-cyan-500/20 rounded-xl mb-3 border border-cyan-500/30">
-            <Server className="w-8 h-8 text-cyan-400" />
+    <div className="min-h-screen bg-[#050505] flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-900/20 via-[#050505] to-[#050505] pointer-events-none"></div>
+
+      <div className="w-full max-w-md bg-[#121212] border border-white/10 rounded-2xl p-8 shadow-2xl relative z-10 backdrop-blur-xl">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-cyan-900/50">
+            <Server size={32} className="text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-widest">CMMS<span className="text-cyan-400">PRO</span></h1>
+          <h1 className="text-3xl font-black text-white tracking-tight mb-2">CMMS<span className="text-cyan-400">PRO</span></h1>
+          
+          <div className="flex flex-col items-center justify-center opacity-90 border-t border-white/10 pt-2 w-fit mx-auto">
+              <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">by MAYANK SHUKLA</span>
+              <span className="text-[10px] font-mono text-cyan-500">employee ID A-49</span>
+          </div>
         </div>
 
-        {error && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/50 rounded text-red-400 text-xs text-center font-bold">{error}</div>}
+        {error && (
+          <div className="mb-6 p-3 bg-red-500/10 border border-red-500/50 rounded-lg text-red-400 text-sm flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
+            <AlertTriangle size={18} className="shrink-0"/> <span className="font-bold">{error}</span>
+          </div>
+        )}
 
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div className="relative">
-            <User className="absolute left-3 top-3.5 w-5 h-5 text-gray-400" />
-            <input 
-              className="w-full bg-black/50 border border-white/10 rounded-lg py-3 pl-10 text-white outline-none focus:border-cyan-500 transition-colors"
-              placeholder="Username / ID"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="relative group">
+            <User className="absolute left-3 top-3.5 text-gray-500 group-focus-within:text-cyan-400 transition-colors" size={20} />
+            <input
+              type="text"
+              placeholder="Username"
+              className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/50 transition-all"
+              value={formData.username}
+              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+              required
             />
           </div>
-          <div className="relative">
-            <Lock className="absolute left-3 top-3.5 w-5 h-5 text-gray-400" />
-            <input 
-              type="password" 
+
+          <div className="relative group">
+            <Lock className="absolute left-3 top-3.5 text-gray-500 group-focus-within:text-cyan-400 transition-colors" size={20} />
+            <input
+              type="password"
               placeholder="Password"
-              className="w-full bg-black/50 border border-white/10 rounded-lg py-3 pl-10 text-white outline-none focus:border-cyan-500 transition-colors"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/50 transition-all"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              required
             />
           </div>
 
-          <button className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-3 rounded-lg shadow-lg transition-all">
-            SECURE LOGIN
+          <button
+            disabled={isLoading}
+            className={`w-full py-3.5 rounded-xl font-bold text-white shadow-lg flex items-center justify-center gap-2 transition-all transform active:scale-95 ${
+              isLoading 
+                ? "bg-gray-800 cursor-not-allowed" 
+                : "bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 hover:shadow-cyan-500/25"
+            }`}
+          >
+            {isLoading ? <Loader2 className="animate-spin" size={20}/> : "SECURE LOGIN"}
           </button>
         </form>
       </div>

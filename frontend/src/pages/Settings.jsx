@@ -36,7 +36,7 @@ const Settings = () => {
 
     try {
       // Sending oldPassword for verification
-      await axios.post("http://localhost:5000/api/auth/change-password", {
+      await axios.post("/api/auth/change-password", {
         username: currentUser.username,
         oldPassword: passData.oldPassword,
         newPassword: passData.newPassword

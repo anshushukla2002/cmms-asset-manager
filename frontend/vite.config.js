@@ -1,7 +1,19 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), basicSsl()],
+  server: {
+    host: true, 
+    port: 5173,
+    allowedHosts: true, // Allow any IP
+    proxy: {
+      '/api': {
+        target: 'https://localhost:5000', // Backend is always on "localhost" relative to the PC
+        changeOrigin: true,
+        secure: false, // This allows us to use self-signed certs without errors
+      }
+    }
+  }
 })

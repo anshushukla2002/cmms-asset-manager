@@ -32,8 +32,13 @@ router.get('/documents/library/all', authMiddleware, assetController.getGlobalDo
 router.post('/:id/documents/link', authMiddleware, assetController.linkExistingDocument);
 
 // --- MAINTENANCE SCHEDULES (NEW) ---
+
+// -> THIS WAS THE MISSING ROUTE FOR THE DASHBOARD ALARMS <-
+router.get('/maintenance/all', authMiddleware, assetController.getAllMaintenance);
+
 router.get('/:id/maintenance', authMiddleware, assetController.getMaintenance);
 router.post('/:id/maintenance', authMiddleware, assetController.addMaintenance);
+router.post('/maintenance/:scheduleId/perform', authMiddleware, assetController.performMaintenance);
 router.delete('/maintenance/:itemId', authMiddleware, assetController.deleteMaintenance);
 
 module.exports = router;

@@ -1,112 +1,115 @@
-import React from 'react';
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import axios from "axios";
 
-const PermitPrint = ({ permit }) => {
-  if (!permit) return null;
-  const safeJson = (data) => (typeof data === 'string' ? JSON.parse(data) : data) || {};
-  const hazards = safeJson(permit.hazards);
-  const precautions = safeJson(permit.precautions);
-  const ppe = safeJson(permit.safety_required);
+const PrintPermit = () => {
+  const { id } = useParams();
+  const [permit, setPermit] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchPermit = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) throw new Error("Unauthorized: No login token found.");
+
+        const res = await axios.get(`/api/permits/${id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setPermit(res.data);
+      } catch (err) {
+        console.error("Fetch Error:", err);
+        setError(err.response?.data?.error || err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchPermit();
+  }, [id]);
+
+  if (loading) return <div className="p-10 text-center font-bold text-gray-500">Loading Permit...</div>;
+  if (error) return <div className="p-10 text-center text-red-600 font-bold border-2 border-red-500">ERROR: {error}</div>;
+  if (!permit) return <div className="p-10 text-center text-gray-500">Permit Not Found.</div>;
+
+  const parseList = (json) => {
+      try { return JSON.parse(json || "[]"); } catch { return []; }
+  };
 
   return (
-    <div className="hidden print:block fixed inset-0 bg-white z-[9999] p-8 text-black font-sans text-xs leading-tight h-screen w-screen overflow-hidden">
-      
-      {/* HEADER */}
-      <div className="border-2 border-black mb-2 flex h-24">
-        <div className="w-1/5 border-r border-black p-2 flex items-center justify-center font-bold text-lg bg-gray-100">CMMS PRO</div>
-        <div className="w-3/5 border-r border-black p-2 text-center flex flex-col justify-center">
-          <h1 className="text-xl font-bold uppercase">WORK PERMIT (PTW)</h1>
-          <p className="text-[10px]">Safety, Health & Environment Dept.</p>
+    <div className="bg-white text-black p-10 max-w-[210mm] mx-auto min-h-screen font-sans">
+        {/* HEADER */}
+        <div className="border-b-4 border-black pb-4 mb-8 flex justify-between items-end">
+            <div>
+                <h1 className="text-4xl font-black tracking-tighter">CMMS PRO</h1>
+                <p className="text-sm font-bold text-gray-600">INDUSTRIAL SAFETY CLEARANCE</p>
+            </div>
+            <div className="text-right">
+                <div className="text-3xl font-bold">{permit.tag_number || "N/A"}</div>
+                <div className="text-sm uppercase tracking-widest">PERMIT #{permit.id}</div>
+            </div>
         </div>
-        <div className="w-1/5 p-2 flex flex-col justify-center bg-gray-50">
-          <div className="font-bold border-2 border-red-600 px-2 py-1 text-center text-red-600">{permit.permit_id}</div>
-          <div className="text-center mt-1 font-bold">{permit.priority}</div>
-        </div>
-      </div>
 
-      {/* 1. ASSET INFO */}
-      <div className="border border-black mb-2 p-2">
-        <div className="grid grid-cols-4 gap-2">
-          <div><span className="font-bold">ASSET:</span> {permit.asset_tag}</div>
-          <div className="col-span-2"><span className="font-bold">EQUIPMENT:</span> {permit.asset_name}</div>
-          <div><span className="font-bold">LOC:</span> {permit.location || "Main Plant"}</div>
+        {/* DETAILS */}
+        <div className="grid grid-cols-2 gap-8 mb-8">
+            <div className="border border-black p-4">
+                <h3 className="font-bold bg-black text-white px-2 py-1 mb-3 text-sm uppercase">Permit Details</h3>
+                <div className="space-y-2 text-sm">
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Status:</span> <strong>{permit.status}</strong></div>
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Priority:</span> <strong>{permit.priority}</strong></div>
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Issuer:</span> <span>{permit.issued_by}</span></div>
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Receiver:</span> <span>{permit.receiver_name}</span></div>
+                </div>
+            </div>
+            <div className="border border-black p-4">
+                <h3 className="font-bold bg-black text-white px-2 py-1 mb-3 text-sm uppercase">Validity & Location</h3>
+                <div className="space-y-2 text-sm">
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Asset Name:</span> <strong>{permit.asset_name}</strong></div>
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Valid From:</span> <span>{new Date(permit.valid_from).toLocaleString()}</span></div>
+                    <div className="flex justify-between border-b border-gray-300 pb-1"><span>Valid To:</span> <span>{new Date(permit.valid_to).toLocaleString()}</span></div>
+                </div>
+            </div>
         </div>
-      </div>
 
-      {/* 2. DESCRIPTION & VALIDITY */}
-      <div className="border border-black mb-2">
-        <div className="bg-gray-200 border-b border-black px-2 py-1 font-bold">1. WORK DESCRIPTION & VALIDITY</div>
-        <div className="p-2">
-          <div className="mb-2 italic min-h-[40px]">{permit.issue_description}</div>
-          <div className="grid grid-cols-2 gap-4 border-t border-dotted border-black pt-2">
-            <div><span className="font-bold">PERMIT TYPE:</span> <span className="uppercase">{permit.permit_type}</span></div>
-            <div><span className="font-bold">VALIDITY:</span> {new Date(permit.valid_from).toLocaleString()} <span className="font-bold mx-2">TO</span> {new Date(permit.valid_to).toLocaleString()}</div>
-          </div>
+        {/* DESCRIPTION */}
+        <div className="mb-8">
+            <h3 className="font-bold border-b-2 border-black mb-2 uppercase text-sm">Description of Work</h3>
+            <p className="p-4 border border-gray-300 bg-gray-50 text-sm leading-relaxed">{permit.description}</p>
         </div>
-      </div>
 
-      {/* 3. SAFETY CHECKS */}
-      <div className="grid grid-cols-2 gap-2 mb-2">
-        <div className="border border-black">
-          <div className="bg-gray-200 border-b border-black px-2 py-1 font-bold">2. HAZARDS</div>
-          <div className="p-2 grid grid-cols-2 gap-1">{Object.entries(hazards).map(([k, v]) => v && <div key={k} className="flex items-center gap-1">⚠️ <span className="uppercase text-[10px]">{k.replace(/_/g, " ")}</span></div>)}</div>
+        {/* SAFETY MATRIX */}
+        <div className="grid grid-cols-3 gap-4 mb-8 text-sm">
+            <div>
+                <h4 className="font-bold border-b border-black mb-2 text-red-600">HAZARDS</h4>
+                <ul className="list-disc pl-4 space-y-1">
+                    {parseList(permit.hazards).map(h => <li key={h}>{h}</li>)}
+                </ul>
+            </div>
+            <div>
+                <h4 className="font-bold border-b border-black mb-2 text-green-600">CONTROLS</h4>
+                <ul className="list-disc pl-4 space-y-1">
+                    {parseList(permit.controls).map(c => <li key={c}>{c}</li>)}
+                </ul>
+            </div>
+            <div>
+                <h4 className="font-bold border-b border-black mb-2 text-blue-600">PPE</h4>
+                <ul className="list-disc pl-4 space-y-1">
+                    {parseList(permit.ppe).map(p => <li key={p}>{p}</li>)}
+                </ul>
+            </div>
         </div>
-        <div className="border border-black">
-          <div className="bg-gray-200 border-b border-black px-2 py-1 font-bold">3. PRECAUTIONS</div>
-          <div className="p-2 grid grid-cols-2 gap-1">{Object.entries(precautions).map(([k, v]) => v && <div key={k} className="flex items-center gap-1">✅ <span className="uppercase text-[10px]">{k.replace(/_/g, " ")}</span></div>)}</div>
+
+        {/* SIGNATURES */}
+        <div className="mt-16 grid grid-cols-3 gap-10 text-center">
+            <div><div className="border-b-2 border-black mb-2 h-10"></div><span className="font-bold text-xs uppercase">Issuing Authority</span></div>
+            <div><div className="border-b-2 border-black mb-2 h-10"></div><span className="font-bold text-xs uppercase">Job Receiver</span></div>
+            <div><div className="border-b-2 border-black mb-2 h-10"></div><span className="font-bold text-xs uppercase">HSE Officer</span></div>
         </div>
-      </div>
-
-      {/* 4. PPE */}
-      <div className="border border-black mb-2">
-        <div className="bg-gray-200 border-b border-black px-2 py-1 font-bold">4. PPE REQUIRED</div>
-        <div className="p-2 flex flex-wrap gap-2">{Object.entries(ppe).map(([k, v]) => v && <div key={k} className="border border-black px-2 py-0.5 uppercase font-bold text-[10px]">{k.replace(/_/g, " ")}</div>)}</div>
-      </div>
-
-      {/* 6. AUTHORIZATION (MATCHING PHYSICAL PERMIT) */}
-      <div className="border-2 border-black mt-auto">
-        <div className="bg-gray-200 border-b border-black px-2 py-1 font-bold text-center">6. AUTHORIZATION & APPROVAL</div>
         
-        {/* ROW 1: HEADERS */}
-        <div className="flex border-b border-black text-center font-bold bg-gray-50">
-          <div className="w-1/4 border-r border-black py-1">ROLE</div>
-          <div className="w-1/4 border-r border-black py-1">NAME / DEPT</div>
-          <div className="w-1/4 border-r border-black py-1">SIGNATURE</div>
-          <div className="w-1/4 py-1">DATE / TIME</div>
-        </div>
-
-        {/* ROW 2: ISSUER */}
-        <div className="flex border-b border-black h-16">
-          <div className="w-1/4 border-r border-black p-2 font-bold text-[10px]">
-            PERMIT ISSUER<br/>(Section Incharge)
-          </div>
-          <div className="w-1/4 border-r border-black p-2">
-            <div>{permit.issuer_name}</div>
-            <div className="text-[10px] italic">{permit.issuer_designation}</div>
-            <div className="text-[10px] font-bold">{permit.issuer_department}</div>
-          </div>
-          <div className="w-1/4 border-r border-black p-2"></div>
-          <div className="w-1/4 p-2"></div>
-        </div>
-
-        {/* ROW 3: RECEIVER */}
-        <div className="flex h-16">
-          <div className="w-1/4 border-r border-black p-2 font-bold text-[10px]">
-            PERMIT RECEIVER<br/>(Job Performer)
-          </div>
-          <div className="w-1/4 border-r border-black p-2">
-            <div>{permit.receiver_name}</div>
-            <div className="text-[10px] font-bold">{permit.receiver_department}</div>
-          </div>
-          <div className="w-1/4 border-r border-black p-2"></div>
-          <div className="w-1/4 p-2"></div>
-        </div>
-      </div>
-
-      <div className="text-center text-[8px] mt-1">
-        This permit is valid only for the duration and work specified. In case of emergency, work must stop immediately.
-      </div>
+        {/* AUTO PRINT SCRIPT */}
+        <button onClick={() => window.print()} className="fixed top-4 right-4 bg-blue-600 text-white px-4 py-2 rounded shadow-lg print:hidden">PRINT PAGE</button>
     </div>
   );
 };
 
-export default PermitPrint;
+export default PrintPermit;
