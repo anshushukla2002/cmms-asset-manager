@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { LayoutDashboard, AlertTriangle, CheckCircle2, Clock, Activity, Zap, HeartPulse, Bell, Calendar, ChevronRight, XCircle, Wrench } from "lucide-react";
+import { LayoutDashboard, AlertTriangle, CheckCircle2, Clock, Activity, Zap, HeartPulse, Bell, Calendar, ChevronRight, XCircle, Wrench, Timer } from "lucide-react";
 
 const Dashboard = () => {
   const [permits, setPermits] = useState([]);
@@ -34,7 +34,6 @@ const Dashboard = () => {
 
           // 3. LEVEL 1: FETCH MAINTENANCE ALERTS
           try {
-            // FIXED PATH: Ensure it points to the asset routes mount point
             const maintRes = await axios.get("/api/assets/maintenance/all", headers); 
             setMaintenanceDue(maintRes.data);
             setApiError(false);
@@ -52,15 +51,27 @@ const Dashboard = () => {
 
   // --- ROBUST DATE LOGIC FOR ALARMS ---
   const today = new Date();
-  today.setHours(0, 0, 0, 0); // Normalize to midnight for accurate comparison
+  today.setHours(0, 0, 0, 0); // Normalize to midnight
 
+  // 1. Overdue (Due Date <= Today)
   const overdueMaintenance = maintenanceDue.filter(task => {
       if (!task.next_due_date) return false;
       const dueDate = new Date(task.next_due_date);
       dueDate.setHours(0, 0, 0, 0);
-      
-      // If the due date is BEFORE or EQUAL TO today, it's overdue!
       return dueDate <= today && task.status !== 'Completed';
+  });
+
+  // 2. Upcoming (Today < Due Date <= Today + 15 Days)
+  const upcomingLimit = new Date();
+  upcomingLimit.setDate(today.getDate() + 15);
+  upcomingLimit.setHours(23, 59, 59, 999);
+
+  const upcomingMaintenance = maintenanceDue.filter(task => {
+      if (!task.next_due_date) return false;
+      const dueDate = new Date(task.next_due_date);
+      dueDate.setHours(0, 0, 0, 0);
+      // Strictly greater than today AND less than or equal to 15 days
+      return dueDate > today && dueDate <= upcomingLimit && task.status !== 'Completed';
   });
 
   // B. Permit Alerts
@@ -87,15 +98,15 @@ const Dashboard = () => {
       )}
 
       {/* --- LEVEL 1: ACTION CENTER (ALERTS) --- */}
-      {(!apiError && (overdueMaintenance.length > 0 || openPermits.length > 0 || criticalPermits.length > 0)) && (
-          <div className="bg-[#1a1a1a] border border-red-500/30 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-1 h-full bg-red-500"></div>
+      {(!apiError && (overdueMaintenance.length > 0 || upcomingMaintenance.length > 0 || openPermits.length > 0 || criticalPermits.length > 0)) && (
+          <div className="bg-[#1a1a1a] border border-orange-500/30 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-1 h-full bg-orange-500"></div>
               <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                  <Bell className="text-red-500 animate-pulse" /> ACTION REQUIRED
+                  <Bell className="text-orange-500 animate-pulse" /> NOTIFICATIONS & ALERTS
               </h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Maintenance Alert */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* 1. Maintenance Alert (Red - Overdue) */}
                   {overdueMaintenance.length > 0 && (
                       <div className="bg-red-900/10 border border-red-500/20 p-4 rounded-xl flex flex-col gap-3">
                           <div className="flex items-start gap-3">
@@ -105,22 +116,51 @@ const Dashboard = () => {
                                   <div className="text-2xl font-black text-white">{overdueMaintenance.length} <span className="text-xs font-normal text-gray-400">Assets</span></div>
                               </div>
                           </div>
-                          {/* List of Overdue Items */}
-                          <div className="mt-2 space-y-2 border-t border-red-500/20 pt-2 max-h-32 overflow-y-auto custom-scrollbar">
+                          <div className="mt-2 space-y-2 border-t border-red-500/20 pt-2 max-h-40 overflow-y-auto custom-scrollbar">
                               {overdueMaintenance.map(task => (
-                                  <div key={task.id} className="bg-black/40 p-2 rounded border border-white/5">
+                                  <div key={task.id} className="bg-black/40 p-2 rounded border border-white/5 hover:bg-white/5 transition-colors">
                                       <div className="text-xs font-bold text-white flex justify-between items-center gap-2">
-                                          {/* ADDED TAG NUMBER BADGE HERE */}
                                           <div className="flex items-center gap-2 truncate">
                                               <span className="text-cyan-400 font-mono px-1.5 py-0.5 bg-cyan-900/20 rounded border border-cyan-500/20 text-[10px]">
                                                   {task.tag_number || "N/A"}
                                               </span>
-                                              <span className="truncate">{task.asset_name || `Asset ID: ${task.asset_id}`}</span>
+                                              <span className="truncate w-24">{task.asset_name || "Unknown"}</span>
                                           </div>
                                           <span className="text-red-400 font-mono text-[10px] shrink-0">{formatDisplayDate(task.next_due_date)}</span>
                                       </div>
-                                      <div className="text-[10px] text-gray-400 flex items-center gap-1 mt-1">
+                                      <div className="text-[10px] text-gray-400 flex items-center gap-1 mt-1 truncate">
                                           <Wrench size={10}/> {task.task_name}
+                                      </div>
+                                  </div>
+                              ))}
+                          </div>
+                      </div>
+                  )}
+
+                  {/* 2. Upcoming Maintenance (Orange - 15 Days) - NEW SECTION */}
+                  {upcomingMaintenance.length > 0 && (
+                      <div className="bg-orange-900/10 border border-orange-500/20 p-4 rounded-xl flex flex-col gap-3">
+                          <div className="flex items-start gap-3">
+                              <Timer className="text-orange-400 mt-1" size={20}/>
+                              <div>
+                                  <div className="text-orange-400 font-bold text-sm">Upcoming (15 Days)</div>
+                                  <div className="text-2xl font-black text-white">{upcomingMaintenance.length} <span className="text-xs font-normal text-gray-400">Scheduled</span></div>
+                              </div>
+                          </div>
+                          <div className="mt-2 space-y-2 border-t border-orange-500/20 pt-2 max-h-40 overflow-y-auto custom-scrollbar">
+                              {upcomingMaintenance.map(task => (
+                                  <div key={task.id} className="bg-black/40 p-2 rounded border border-white/5 hover:bg-white/5 transition-colors">
+                                      <div className="text-xs font-bold text-white flex justify-between items-center gap-2">
+                                          <div className="flex items-center gap-2 truncate">
+                                              <span className="text-cyan-400 font-mono px-1.5 py-0.5 bg-cyan-900/20 rounded border border-cyan-500/20 text-[10px]">
+                                                  {task.tag_number || "N/A"}
+                                              </span>
+                                              <span className="truncate w-24">{task.asset_name || "Unknown"}</span>
+                                          </div>
+                                          <span className="text-orange-400 font-mono text-[10px] shrink-0">{formatDisplayDate(task.next_due_date)}</span>
+                                      </div>
+                                      <div className="text-[10px] text-gray-400 flex items-center gap-1 mt-1 truncate">
+                                          <Clock size={10}/> {task.task_name}
                                       </div>
                                   </div>
                               ))}
@@ -130,24 +170,32 @@ const Dashboard = () => {
 
                   {/* Permit Approval Alert */}
                   {openPermits.length > 0 && (
-                      <div className="bg-yellow-900/10 border border-yellow-500/20 p-4 rounded-xl flex items-start gap-3">
-                          <Clock className="text-yellow-400 mt-1" size={20}/>
-                          <div>
-                              <div className="text-yellow-400 font-bold text-sm">Permits Pending</div>
-                              <div className="text-2xl font-black text-white">{openPermits.length} <span className="text-xs font-normal text-gray-400">Requests</span></div>
-                              <div className="text-[10px] text-gray-500 mt-1">Safety clearance needed.</div>
+                      <div className="bg-yellow-900/10 border border-yellow-500/20 p-4 rounded-xl flex flex-col gap-3">
+                          <div className="flex items-start gap-3">
+                              <Clock className="text-yellow-400 mt-1" size={20}/>
+                              <div>
+                                  <div className="text-yellow-400 font-bold text-sm">Permits Pending</div>
+                                  <div className="text-2xl font-black text-white">{openPermits.length} <span className="text-xs font-normal text-gray-400">Requests</span></div>
+                              </div>
+                          </div>
+                          <div className="text-[10px] text-gray-500 mt-auto pt-2 border-t border-yellow-500/20">
+                              Requires safety clearance review.
                           </div>
                       </div>
                   )}
 
                   {/* Critical Safety Alert */}
                   {criticalPermits.length > 0 && (
-                      <div className="bg-orange-900/10 border border-orange-500/20 p-4 rounded-xl flex items-start gap-3">
-                          <AlertTriangle className="text-orange-400 mt-1" size={20}/>
-                          <div>
-                              <div className="text-orange-400 font-bold text-sm">Critical Jobs</div>
-                              <div className="text-2xl font-black text-white">{criticalPermits.length} <span className="text-xs font-normal text-gray-400">Active</span></div>
-                              <div className="text-[10px] text-gray-500 mt-1">High-risk work in progress.</div>
+                      <div className="bg-red-900/10 border border-red-500/20 p-4 rounded-xl flex flex-col gap-3">
+                          <div className="flex items-start gap-3">
+                              <AlertTriangle className="text-red-400 mt-1" size={20}/>
+                              <div>
+                                  <div className="text-red-400 font-bold text-sm">Critical Jobs</div>
+                                  <div className="text-2xl font-black text-white">{criticalPermits.length} <span className="text-xs font-normal text-gray-400">Active</span></div>
+                              </div>
+                          </div>
+                          <div className="text-[10px] text-gray-500 mt-auto pt-2 border-t border-red-500/20">
+                              High-risk work currently in progress.
                           </div>
                       </div>
                   )}

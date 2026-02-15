@@ -1,7 +1,145 @@
 import { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
-import { Database, Search, Plus, FileSpreadsheet, X, Check, ArrowRight, Settings, Upload, Trash2, FileText, Download, ChevronRight, Activity, Layers, Tag, MapPin, Briefcase, Edit2, Table, CheckSquare, Square, RefreshCcw, AlertTriangle, Loader2, Link, BookOpen, Eye, Shield, Flame, Zap, HardHat, AlertOctagon, Lock, Clock, User, Box, FlaskConical, Calendar, Wrench, CheckCircle2, PackagePlus, MinusCircle, ListTodo, Globe, Users, Building2, UserCheck, MoreVertical, Filter, ArrowUpDown, Wand2 } from "lucide-react";
+import { Database, Search, Plus, FileSpreadsheet, X, Check, ArrowRight, Settings, Upload, Trash2, FileText, Download, ChevronRight, Activity, Layers, Tag, MapPin, Briefcase, Edit2, Table, CheckSquare, Square, RefreshCcw, AlertTriangle, Loader2, Link, BookOpen, Eye, Shield, Flame, Zap, HardHat, AlertOctagon, Lock, Clock, User, Box, FlaskConical, Calendar, Wrench, CheckCircle2, PackagePlus, MinusCircle, ListTodo, Globe, Users, Building2, UserCheck, MoreVertical, Filter, ArrowUpDown, Wand2, Printer, History, ClipboardList } from "lucide-react";
+
+// --- PRINT COMPONENT ---
+const AssetPrintModal = ({ asset, maintenance = [], permits = [], type, onClose }) => {
+    const isHistoryCard = type === 'HISTORY'; 
+    
+    // Safety check for arrays
+    const safeMaintenance = Array.isArray(maintenance) ? maintenance : [];
+    const safePermits = Array.isArray(permits) ? permits : [];
+
+    const safeParse = (data) => {
+        try {
+            if (Array.isArray(data)) return data;
+            return JSON.parse(data || "[]");
+        } catch (e) { return []; }
+    };
+
+    const formatDate = (d) => {
+        if(!d) return "-";
+        return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+
+    return (
+        <div className="fixed inset-0 z-[9999] bg-black/80 flex justify-center items-start p-4 backdrop-blur-sm overflow-y-auto">
+            {/* NO PRINT CONTROLS */}
+            <div className="fixed top-4 right-4 flex gap-3 no-print z-50">
+                <button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded font-bold shadow-lg flex items-center gap-2">
+                    <Printer size={18}/> PRINT {isHistoryCard ? "HISTORY CARD" : "MAINTENANCE RECORD"}
+                </button>
+                <button onClick={onClose} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded font-bold shadow-lg">CLOSE</button>
+            </div>
+
+            {/* A4 PAPER */}
+            <div className="bg-white text-black w-[210mm] min-h-[297mm] p-[10mm] shadow-2xl print-sheet border border-black origin-top scale-100 mb-10 font-arial text-sm">
+                
+                {/* HEADER */}
+                <div className="text-center mb-6 border-b-2 border-black pb-4">
+                    <h1 className="font-bold text-xl uppercase tracking-wider mb-1">HL Agro Products Pvt. Ltd.</h1>
+                    <h2 className="font-bold text-lg underline uppercase">{isHistoryCard ? "ASSET HISTORY CARD" : "SCHEDULED MAINTENANCE RECORD"}</h2>
+                </div>
+
+                {/* ASSET DETAILS GRID */}
+                <div className="border border-black mb-6">
+                    <div className="bg-gray-200 font-bold p-1 border-b border-black text-center text-xs uppercase">Asset Information</div>
+                    <div className="grid grid-cols-4 text-xs">
+                        <div className="p-2 border-r border-b border-black font-bold bg-gray-50">Tag Number</div>
+                        <div className="p-2 border-r border-b border-black font-mono font-bold">{asset.tag_number}</div>
+                        <div className="p-2 border-r border-b border-black font-bold bg-gray-50">Asset Name</div>
+                        <div className="p-2 border-b border-black font-bold">{asset.name}</div>
+
+                        <div className="p-2 border-r border-b border-black font-bold bg-gray-50">Department</div>
+                        <div className="p-2 border-r border-b border-black">{asset.department}</div>
+                        <div className="p-2 border-r border-b border-black font-bold bg-gray-50">Category</div>
+                        <div className="p-2 border-b border-black">{asset.category}</div>
+
+                        <div className="p-2 border-r border-black font-bold bg-gray-50">Model / Make</div>
+                        <div className="p-2 border-r border-black">{asset.model || "-"}</div>
+                        <div className="p-2 border-r border-black font-bold bg-gray-50">Location</div>
+                        <div className="p-2 border-black">{asset.section} {asset.sub_section ? `(${asset.sub_section})` : ""}</div>
+                    </div>
+                </div>
+
+                {/* SECTION 1: WORK PERMIT RECORDS (ONLY FOR HISTORY CARD) */}
+                {isHistoryCard && (
+                    <div className="mb-6">
+                        <h3 className="font-bold text-sm mb-2 uppercase border-b border-black pb-1">1. Work Permit Records (Safety & Repair History)</h3>
+                        <table className="w-full text-xs border-collapse border border-black">
+                            <thead>
+                                <tr className="bg-gray-100">
+                                    <th className="border border-black p-2 text-center w-20">Permit ID</th>
+                                    <th className="border border-black p-2 text-center w-24">Date Issued</th>
+                                    <th className="border border-black p-2 text-left">Description of Work / Repair</th>
+                                    <th className="border border-black p-2 text-center w-24">Nature</th>
+                                    <th className="border border-black p-2 text-center w-24">Status</th>
+                                    <th className="border border-black p-2 text-left w-32">Performed By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {safePermits.length > 0 ? safePermits.map((p, i) => (
+                                    <tr key={i}>
+                                        <td className="border border-black p-2 text-center font-mono">{p.id}</td>
+                                        <td className="border border-black p-2 text-center">{formatDate(p.created_at)}</td>
+                                        <td className="border border-black p-2">{p.description}</td>
+                                        <td className="border border-black p-2 text-center text-[10px]">{safeParse(p.nature_of_work).join(", ")}</td>
+                                        <td className="border border-black p-2 text-center font-bold text-[10px] uppercase">{p.status}</td>
+                                        <td className="border border-black p-2">{p.receiver_name}</td>
+                                    </tr>
+                                )) : <tr><td colSpan={6} className="p-4 text-center italic text-gray-500">No Work Permits Found</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
+                {/* SECTION 2: SCHEDULED MAINTENANCE RECORD (FOR BOTH OPTIONS) */}
+                <div className="mb-6">
+                    <h3 className="font-bold text-sm mb-2 uppercase border-b border-black pb-1 flex justify-between">
+                        <span>{isHistoryCard ? "2. Scheduled Maintenance Record" : "Scheduled Maintenance Record"}</span>
+                    </h3>
+                    <table className="w-full text-xs border-collapse border border-black">
+                        <thead>
+                            <tr className="bg-gray-100">
+                                <th className="border border-black p-2 text-left w-1/3">Maintenance Task</th>
+                                <th className="border border-black p-2 text-center w-24">Frequency</th>
+                                <th className="border border-black p-2 text-center w-24 bg-gray-200">Last Performed</th>
+                                <th className="border border-black p-2 text-center w-24">Next Due</th>
+                                <th className="border border-black p-2 text-left">Standard Checklist & Parts</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {safeMaintenance.length > 0 ? safeMaintenance.map((m, i) => (
+                                <tr key={i}>
+                                    <td className="border border-black p-2 font-bold">{m.task_name}</td>
+                                    <td className="border border-black p-2 text-center">{m.frequency_days} Days</td>
+                                    <td className="border border-black p-2 text-center font-bold bg-gray-50">{formatDate(m.last_maintenance_date)}</td>
+                                    <td className="border border-black p-2 text-center font-bold">{formatDate(m.next_due_date)}</td>
+                                    <td className="border border-black p-1">
+                                        <div className="text-[10px]">
+                                            {safeParse(m.checklist).length > 0 && <div><strong>Steps:</strong> {safeParse(m.checklist).join(", ")}</div>}
+                                            {m.parts_required && <div><strong>Parts:</strong> {typeof m.parts_required === 'string' && m.parts_required.startsWith('[') ? JSON.parse(m.parts_required).map(p=>`${p.name} (${p.qty})`).join(', ') : m.parts_required}</div>}
+                                        </div>
+                                    </td>
+                                </tr>
+                            )) : <tr><td colSpan={5} className="p-4 text-center italic text-gray-500">No Maintenance Records Found</td></tr>}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {/* FOOTER */}
+                <div className="mt-10 pt-4 border-t border-black grid grid-cols-3 text-center text-xs">
+                    <div>Printed By: {sessionStorage.getItem("user") ? JSON.parse(sessionStorage.getItem("user")).full_name : "System"}</div>
+                    <div>Date: {new Date().toLocaleString()}</div>
+                    <div>Verified By: __________________</div>
+                </div>
+
+            </div>
+            <style>{` @media print { body * { visibility: hidden; } .print-sheet, .print-sheet * { visibility: visible; } .print-sheet { position: absolute; left: 0; top: 0; margin: 0; padding: 0; width: 100%; height: auto; box-shadow: none; border: none; } .no-print { display: none !important; } } `}</style>
+        </div>
+    );
+};
 
 const Assets = () => {
   const [assets, setAssets] = useState([]);
@@ -32,7 +170,10 @@ const Assets = () => {
   const [isPerformMaintOpen, setPerformMaintOpen] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState(null);
   const [performChecklist, setPerformChecklist] = useState({});
-  const [performForm, setPerformForm] = useState({ remarks: "", parts_used: "", perform_date: new Date().toISOString().split('T')[0] });
+  const [performForm, setPerformForm] = useState({ remarks: "", perform_date: new Date().toISOString().split('T')[0] });
+  const [performPartsUsed, setPerformPartsUsed] = useState([{ name: "", qty: "" }]);
+  const [printMode, setPrintMode] = useState(null); 
+  
   const [excelData, setExcelData] = useState([]); 
   const [excelHeaders, setExcelHeaders] = useState([]);
   const [selectedRowIndices, setSelectedRowIndices] = useState({}); 
@@ -47,8 +188,6 @@ const Assets = () => {
   const [manualSpecs, setManualSpecs] = useState([{ key: "", value: "" }]);
   
   const getCurrentDateTime = () => { const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); return now.toISOString().slice(0, 16); };
-  
-  // Helper to format date as "01-January-2026"
   const formatDisplayDate = (dateString) => {
     if (!dateString) return "N/A";
     const date = new Date(dateString);
@@ -68,7 +207,6 @@ const Assets = () => {
   
   const isSuper = ['SuperAdmin', 'Unit Head', 'Admin', 'Administrator'].includes(user.role);
   const perms = user.permissions || {};
-  
   const canAdd = isSuper || perms.perm_add_assets; 
   const canImport = isSuper || perms.perm_import_assets; 
   const canUpload = isSuper || perms.perm_upload_docs;
@@ -89,8 +227,7 @@ const Assets = () => {
           fetchDocs(selectedAsset.id); 
           fetchPermits(selectedAsset.id); 
           fetchMaintenance(selectedAsset.id); 
-
-          // --- RESET FORMS ON ASSET SWITCH ---
+          // Reset forms
           setMaintForm({ task_name: "", frequency_type: "Monthly", custom_days: "", last_maintenance_date: "" });
           setMaintParts([{ name: "", qty: "" }]);
           setMaintTasks([{ text: "" }]);
@@ -153,7 +290,6 @@ const Assets = () => {
 
   const handleAddMaintenance = async (e) => {
       e.preventDefault();
-      
       let days = 30;
       switch (maintForm.frequency_type) {
           case "Weekly": days = 7; break;
@@ -162,32 +298,31 @@ const Assets = () => {
           case "Custom": days = parseInt(maintForm.custom_days) || 0; break;
           default: days = 30;
       }
-
       const partsData = maintParts.filter(p => p.name.trim());
       const tasksArray = maintTasks.filter(t => t.text.trim()).map(t => t.text);
-
       try {
-          await axios.post(`/api/assets/${selectedAsset.id}/maintenance`, 
-            { 
-                ...maintForm, 
-                frequency_days: days, 
-                parts_required: JSON.stringify(partsData), 
-                checklist: JSON.stringify(tasksArray) 
-            }, 
-            getAuth()
-          );
-          
+          await axios.post(`/api/assets/${selectedAsset.id}/maintenance`, { ...maintForm, frequency_days: days, parts_required: JSON.stringify(partsData), checklist: JSON.stringify(tasksArray) }, getAuth());
           fetchMaintenance(selectedAsset.id);
           setMaintForm({ task_name: "", frequency_type: "Monthly", custom_days: "", last_maintenance_date: "" });
           setMaintParts([{ name: "", qty: "" }]); 
           setMaintTasks([{ text: "" }]);
           alert("Schedule Created Successfully!");
-      } catch (err) { 
-          alert("Failed: " + (err.response?.data?.error || err.message)); 
-      }
+      } catch (err) { alert("Failed: " + (err.response?.data?.error || err.message)); }
   };
 
-  const openPerformModal = (schedule) => { setSelectedSchedule(schedule); setPerformChecklist({}); setPerformForm({ remarks: "", parts_used: schedule.parts_required || "", perform_date: new Date().toISOString().split('T')[0] }); setPerformMaintOpen(true); };
+  const openPerformModal = (schedule) => { 
+      setSelectedSchedule(schedule); 
+      setPerformChecklist({}); 
+      let initialParts = [{ name: "", qty: "" }];
+      try {
+          const parsed = JSON.parse(schedule.parts_required || "[]");
+          if(Array.isArray(parsed) && parsed.length > 0) initialParts = parsed;
+      } catch(e) {}
+      setPerformPartsUsed(initialParts);
+      setPerformForm({ remarks: "", perform_date: new Date().toISOString().split('T')[0] }); 
+      setPerformMaintOpen(true); 
+  };
+
   const submitPerformMaintenance = async (e) => {
       e.preventDefault();
       let checklist = [];
@@ -195,7 +330,11 @@ const Assets = () => {
       const completed = (checklist || []).filter(t => performChecklist[t]);
       let autoRemark = (checklist || []).length > 0 ? `Completed: ${completed.length}/${checklist.length} tasks.\n` : "";
       const finalRemark = (autoRemark + performForm.remarks).trim();
-      try { await axios.post(`/api/assets/maintenance/${selectedSchedule.id}/perform`, { ...performForm, remarks: finalRemark }, getAuth()); alert("Maintenance Logged!"); setPerformMaintOpen(false); fetchMaintenance(selectedAsset.id); } catch(err) { alert("Failed."); }
+      const actualPartsUsed = performPartsUsed.filter(p => p.name.trim() !== "");
+      try { 
+          await axios.post(`/api/assets/maintenance/${selectedSchedule.id}/perform`, { ...performForm, parts_used: JSON.stringify(actualPartsUsed), remarks: finalRemark }, getAuth()); 
+          alert("Maintenance Logged!"); setPerformMaintOpen(false); fetchMaintenance(selectedAsset.id); 
+      } catch(err) { alert("Failed."); }
   };
 
   const handleDeleteMaintenance = async (itemId) => { if(!confirm("Delete?")) return; try { await axios.delete(`/api/assets/maintenance/${itemId}`, getAuth()); fetchMaintenance(selectedAsset.id); } catch(err) { alert("Failed"); } };
@@ -320,7 +459,20 @@ const Assets = () => {
         <>
           <div className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm" onClick={() => setSelectedAsset(null)}/>
           <div className="fixed top-0 right-0 h-full w-[600px] bg-[#121212] border-l border-white/10 z-[60] p-8 shadow-2xl overflow-auto animate-in slide-in-from-right duration-300">
-            <div className="flex justify-between items-start mb-6"><div><h2 className="text-2xl font-bold text-white">{selectedAsset.name}</h2><div className="text-cyan-400 font-mono text-sm">{selectedAsset.tag_number}</div></div><button onClick={() => setSelectedAsset(null)} className="p-2 bg-white/5 rounded-full hover:bg-white/20"><X size={20}/></button></div>
+            <div className="flex justify-between items-start mb-6">
+                <div><h2 className="text-2xl font-bold text-white">{selectedAsset.name}</h2><div className="text-cyan-400 font-mono text-sm">{selectedAsset.tag_number}</div></div>
+                <div className="flex gap-2">
+                    {/* PRINT BUTTONS */}
+                    <button onClick={() => setPrintMode('HISTORY')} className="p-2 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-lg hover:bg-blue-600/30" title="Print History Card">
+                        <History size={20}/>
+                    </button>
+                    <button onClick={() => setPrintMode('RECORD')} className="p-2 bg-green-600/20 text-green-400 border border-green-500/30 rounded-lg hover:bg-green-600/30" title="Print Maintenance Record">
+                        <ClipboardList size={20}/>
+                    </button>
+                    <button onClick={() => setSelectedAsset(null)} className="p-2 bg-white/5 rounded-full hover:bg-white/20"><X size={20}/></button>
+                </div>
+            </div>
+            
             <div className="grid grid-cols-2 gap-4 mb-6"><div className="bg-white/5 p-3 rounded border border-white/10"><div className="text-xs text-gray-500">Department</div><div className="text-white">{selectedAsset.department}</div></div><div className="bg-white/5 p-3 rounded border border-white/10"><div className="text-xs text-gray-500">Section</div><div className="text-white">{selectedAsset.section}</div></div><div className="bg-white/5 p-3 rounded border border-white/10"><div className="text-xs text-gray-500">Sub-Section</div><div className="text-white">{selectedAsset.sub_section}</div></div><div className="bg-white/5 p-3 rounded border border-white/10"><div className="text-xs text-gray-500">Make/Model</div><div className="text-white">{selectedAsset.model}</div></div><div className="bg-white/5 p-3 rounded border border-white/10"><div className="text-xs text-gray-500">Serial No (Mfg)</div><div className="text-white">{selectedAsset.serial_number}</div></div></div>
             
             {selectedAsset.specs && Object.keys(selectedAsset.specs || {}).length > 0 && (<div className="mb-8"><h3 className="font-bold text-white mb-2 flex items-center gap-2 border-b border-white/10 pb-2"><Settings size={16} className="text-purple-400"/> TECHNICAL SPECS</h3><div className="grid grid-cols-2 gap-2">{Object.entries(selectedAsset.specs).map(([key, val]) => (<div key={key} className="flex justify-between items-center bg-black/40 p-2 rounded border border-white/5"><span className="text-xs text-gray-500 uppercase">{key}</span><span className="text-sm text-cyan-400 font-mono text-right">{val}</span></div>))}</div></div>)}
@@ -337,7 +489,6 @@ const Assets = () => {
                     {maintForm.frequency_type === 'Custom' && (<input type="number" min="1" max="1095" className="w-full bg-[#121212] border border-white/10 rounded p-2 text-xs text-white mb-2" placeholder="Days (1-1095)" required value={maintForm.custom_days} onChange={e=>setMaintForm({...maintForm, custom_days: e.target.value})}/>)}
                     <div className="mb-2">
                         <label className="text-[10px] text-gray-500 uppercase block mb-1">Last Performed Date:</label>
-                        {/* FIX: Native Date Picker (Calendar Popup) */}
                         <input 
                             type="date" 
                             className="w-full bg-[#121212] border border-white/10 rounded p-2 text-xs text-white cursor-pointer hover:border-cyan-500 focus:border-cyan-500 outline-none" 
@@ -353,7 +504,6 @@ const Assets = () => {
                 </form>
             )}
             
-            {/* MAINTENANCE LIST DISPLAY */}
             <div className="space-y-2 mb-8">
                 {maintenanceList.length === 0 ? <div className="text-xs text-gray-600 italic">No scheduled maintenance</div> : maintenanceList.map(item => (
                     <div key={item.id} className="bg-white/5 p-3 rounded border border-white/5 flex justify-between items-center group">
@@ -361,7 +511,6 @@ const Assets = () => {
                             <div className="text-sm font-bold text-white mb-1">{item.task_name}</div>
                             {item.checklist && item.checklist.length > 0 && (
                                 <div className="mb-2">
-                                    {/* Handle checklist as string or array safely */}
                                     {(Array.isArray(item.checklist) ? item.checklist : JSON.parse(item.checklist || "[]")).map((step, i) => (
                                         <div key={i} className="text-[10px] text-gray-400 flex items-center gap-1"><div className="w-1 h-1 bg-cyan-500 rounded-full"/> {step}</div>
                                     ))}
@@ -369,7 +518,6 @@ const Assets = () => {
                             )}
                             <div className="text-[10px] text-gray-400 flex flex-wrap gap-2">
                                 <span className="text-blue-400">Freq: {item.frequency_days} days</span>
-                                {/* FIX: Display Formatted Date */}
                                 <span className="text-orange-400">Next: {formatDisplayDate(item.next_due_date)}</span>
                             </div>
                             {item.parts_required && <div className="mt-1 flex items-start gap-2 text-[10px] text-gray-300 bg-black/20 p-1.5 rounded"><PackagePlus size={12} className="text-purple-400 mt-0.5"/> <span>{typeof item.parts_required === 'string' && item.parts_required.startsWith('[') ? JSON.parse(item.parts_required).map(p => `${p.name} (Qty: ${p.qty})`).join(', ') : item.parts_required}</span></div>}
@@ -565,7 +713,119 @@ const Assets = () => {
       {/* --- CREATE ASSET MODAL --- */}
       {isCreateOpen && (<div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[100] backdrop-blur-sm"><div className="bg-[#1a1a1a] p-8 rounded-2xl w-[800px] max-h-[90vh] overflow-auto border border-white/20 animate-in zoom-in-95 duration-200"><div className="flex justify-between items-center mb-6 border-b border-white/10 pb-4"><h2 className="text-2xl font-bold text-white flex items-center gap-3"><Plus className="text-cyan-400"/> NEW ASSET</h2><button onClick={() => setCreateOpen(false)} className="text-gray-500 hover:text-white"><X size={24}/></button></div><form onSubmit={handleCreate} className="space-y-6"><div className="grid grid-cols-2 gap-4"><div><label className="text-xs text-gray-500 font-bold mb-1 block">Name / Description *</label><input className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" required value={newAsset.name} onChange={e=>setNewAsset({...newAsset, name: e.target.value})} /></div><div><label className="text-xs text-gray-500 font-bold mb-1 block">Tag No (Unique) *</label><input className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" required value={newAsset.tag_number} onChange={e=>setNewAsset({...newAsset, tag_number: e.target.value})} /></div></div><div className="grid grid-cols-2 gap-4"><div><label className="text-xs text-gray-500 font-bold mb-1 block">Serial No (Mfg)</label><input className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" value={newAsset.serial_number} onChange={e=>setNewAsset({...newAsset, serial_number: e.target.value})} /></div><div><label className="text-xs text-gray-500 font-bold mb-1 block">Category *</label><select className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" value={newAsset.category} onChange={e=>setNewAsset({...newAsset, category: e.target.value})}><option className="bg-[#1a1a1a]" value="">Select Category</option>{categoryList.map(c => <option key={c} className="bg-[#1a1a1a]" value={c}>{c}</option>)}<option value="OTHER" className="bg-[#1a1a1a] text-yellow-400 font-bold">+ OTHER (NEW)</option></select>{newAsset.category === "OTHER" && <input className="w-full mt-2 bg-yellow-900/20 border border-yellow-500/50 p-2 rounded-lg text-yellow-200 text-sm" placeholder="Type New Category..." value={customCategory} onChange={e=>setCustomCategory(e.target.value)} autoFocus required />}</div></div><div className="grid grid-cols-3 gap-3"><div><label className="text-xs text-gray-500 font-bold mb-1 block">Section</label><input className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" value={newAsset.section} onChange={e=>setNewAsset({...newAsset, section: e.target.value})} /></div><div><label className="text-xs text-gray-500 font-bold mb-1 block">Sub-Section</label><input className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" value={newAsset.sub_section} onChange={e=>setNewAsset({...newAsset, sub_section: e.target.value})} /></div><div><label className="text-xs text-gray-500 font-bold mb-1 block">Location</label><input className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" value={newAsset.location} onChange={e=>setNewAsset({...newAsset, location: e.target.value})} /></div></div><div><label className="text-xs text-gray-500 font-bold mb-1 block">Department</label>{showDeptField ? (<><select className="w-full bg-[#1a1a1a] p-3 rounded-xl border border-white/10 text-white text-sm focus:border-cyan-500 outline-none" value={newAsset.department} onChange={e=>setNewAsset({...newAsset, department: e.target.value})}><option className="bg-[#1a1a1a]" value="">Select Department</option>{deptList.map(d => <option key={d} className="bg-[#1a1a1a]" value={d}>{d}</option>)}<option value="OTHER" className="bg-[#1a1a1a] text-yellow-400 font-bold">+ OTHER (NEW)</option></select>{newAsset.department === "OTHER" && <input className="w-full mt-2 bg-yellow-900/20 border border-yellow-500/50 p-2 rounded-lg text-yellow-200 text-sm" placeholder="Type New Dept..." value={customDept} onChange={e=>setCustomDept(e.target.value)} autoFocus required />}</>) : (<div className="w-full bg-white/5 p-3 rounded-xl border border-white/10 text-gray-400 text-sm flex items-center gap-2"><Briefcase size={14} /> Locked: <span className="text-white font-bold">{user.department}</span></div>)}</div><div className="border-t border-white/10 pt-4 mt-2"><label className="text-xs text-purple-400 uppercase font-bold mb-2 block">Technical Specs (Optional)</label>{manualSpecs.map((spec, idx) => (<div key={idx} className="flex gap-2 mb-2"><input placeholder="Key (e.g. Power)" className="w-1/3 bg-[#1a1a1a] p-2 rounded-lg border border-white/10 text-white text-xs focus:border-purple-500 outline-none" value={spec.key} onChange={e => updateSpecRow(idx, 'key', e.target.value)} /><input placeholder="Value (e.g. 75kW)" className="w-2/3 bg-[#1a1a1a] p-2 rounded-lg border border-white/10 text-white text-xs focus:border-purple-500 outline-none" value={spec.value} onChange={e => updateSpecRow(idx, 'value', e.target.value)} /></div>))}<button type="button" onClick={addSpecRow} className="text-xs text-gray-400 hover:text-white">+ Add Another Spec</button></div><div className="flex gap-3 pt-4 border-t border-white/10"><button type="button" onClick={() => setCreateOpen(false)} className="flex-1 bg-gray-700 py-3 rounded-xl text-white text-sm font-bold hover:bg-gray-600">CANCEL</button><button className="flex-1 bg-gradient-to-r from-cyan-600 to-blue-600 py-3 rounded-xl text-white font-bold text-sm hover:from-cyan-500 hover:to-blue-500 shadow-lg">CREATE ASSET</button></div></form></div></div>)}
 
-      {/* --- PERMIT MODAL (MOVED TO ROOT) --- */}
+      {/* --- PERFORM MAINTENANCE MODAL (UPDATED WITH DYNAMIC PARTS LIST) --- */}
+      {isPerformMaintOpen && selectedSchedule && (
+          <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-[#1a1a1a] p-6 rounded-xl border border-white/20 w-[500px] shadow-2xl overflow-y-auto max-h-[90vh]">
+                  <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                      <CheckCircle2 className="text-green-500"/> Perform Maintenance
+                  </h3>
+                  
+                  <form onSubmit={submitPerformMaintenance} className="space-y-4">
+                      <div className="bg-white/5 p-3 rounded border border-white/10">
+                          <div className="text-xs text-gray-500 uppercase font-bold">Task</div>
+                          <div className="text-white font-bold">{selectedSchedule.task_name}</div>
+                      </div>
+
+                      {(() => {
+                          let steps = [];
+                          try { 
+                              steps = typeof selectedSchedule.checklist === 'string' 
+                                  ? JSON.parse(selectedSchedule.checklist) 
+                                  : selectedSchedule.checklist || []; 
+                          } catch(e) {}
+                          
+                          if (steps.length > 0) return (
+                              <div>
+                                  <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Checklist</label>
+                                  <div className="space-y-2 bg-black/30 p-3 rounded border border-white/10 max-h-40 overflow-y-auto custom-scrollbar">
+                                      {steps.map((step, idx) => (
+                                          <label key={idx} className="flex items-center gap-3 cursor-pointer hover:bg-white/5 p-1 rounded">
+                                              <input 
+                                                  type="checkbox" 
+                                                  className="w-4 h-4 rounded border-gray-600 bg-[#121212] text-green-500 focus:ring-green-500"
+                                                  checked={!!performChecklist[step]}
+                                                  onChange={e => setPerformChecklist(prev => ({...prev, [step]: e.target.checked}))}
+                                              />
+                                              <span className="text-sm text-gray-300">{step}</span>
+                                          </label>
+                                      ))}
+                                  </div>
+                              </div>
+                          );
+                      })()}
+
+                      <div>
+                          <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">Completion Date</label>
+                          <input 
+                              type="date" 
+                              required
+                              className="w-full bg-[#0a0a0a] border border-white/10 rounded p-2 text-white text-sm focus:border-green-500 outline-none"
+                              value={performForm.perform_date}
+                              onChange={e => setPerformForm({...performForm, perform_date: e.target.value})}
+                              onClick={(e) => e.target.showPicker && e.target.showPicker()}
+                          />
+                      </div>
+
+                      {/* --- UPDATED PARTS SECTION --- */}
+                      <div>
+                          <div className="flex justify-between items-center mb-1">
+                              <label className="text-xs text-gray-500 uppercase font-bold">Parts Used</label>
+                              <button type="button" onClick={() => addListRow(setPerformPartsUsed, performPartsUsed, {name: "", qty: ""})} className="text-[10px] text-purple-400 flex items-center gap-1 hover:text-white">
+                                  <Plus size={12}/> Add Part
+                              </button>
+                          </div>
+                          <div className="space-y-1">
+                              {performPartsUsed.map((p, idx) => (
+                                  <div key={idx} className="flex gap-2 items-center">
+                                      <input 
+                                          className="flex-1 bg-[#0a0a0a] border border-white/10 rounded p-1.5 text-xs text-white placeholder-gray-600 focus:border-purple-500 outline-none" 
+                                          placeholder="Part Name" 
+                                          value={p.name} 
+                                          onChange={e => updateListRow(setPerformPartsUsed, performPartsUsed, idx, 'name', e.target.value)} 
+                                      />
+                                      <input 
+                                          className="w-12 bg-[#0a0a0a] border border-white/10 rounded p-1.5 text-xs text-white placeholder-gray-600 focus:border-purple-500 outline-none" 
+                                          placeholder="Qty" 
+                                          type="number" 
+                                          value={p.qty} 
+                                          onChange={e => updateListRow(setPerformPartsUsed, performPartsUsed, idx, 'qty', e.target.value)} 
+                                      />
+                                      {performPartsUsed.length > 0 && (
+                                          <button type="button" onClick={() => removeListRow(setPerformPartsUsed, performPartsUsed, idx)} className="text-red-500 hover:text-red-400">
+                                              <MinusCircle size={14}/>
+                                          </button>
+                                      )}
+                                  </div>
+                              ))}
+                              {performPartsUsed.length === 0 && (
+                                  <div className="text-[10px] text-gray-600 italic p-1">No parts used (Click 'Add Part' to add)</div>
+                              )}
+                          </div>
+                      </div>
+
+                      <div>
+                          <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">Remarks / Notes</label>
+                          <textarea 
+                              className="w-full bg-[#0a0a0a] border border-white/10 rounded p-2 text-white text-sm focus:border-green-500 outline-none h-20 resize-none"
+                              placeholder="Any observations..."
+                              value={performForm.remarks}
+                              onChange={e => setPerformForm({...performForm, remarks: e.target.value})}
+                          />
+                      </div>
+
+                      <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
+                          <button type="button" onClick={() => setPerformMaintOpen(false)} className="px-4 py-2 text-gray-400 hover:text-white text-sm font-bold">Cancel</button>
+                          <button className="px-6 py-2 bg-green-600 hover:bg-green-500 text-white rounded font-bold text-sm shadow-lg flex items-center gap-2">
+                              <CheckCircle2 size={16}/> Complete Job
+                          </button>
+                      </div>
+                  </form>
+              </div>
+          </div>
+      )}
+
+      {/* --- PERMIT MODAL --- */}
       {isPermitModalOpen && (
         <div className="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
             <div className="bg-[#121212] w-full max-w-5xl rounded-xl border border-orange-500/30 shadow-2xl my-auto animate-in zoom-in-95">
@@ -594,7 +854,6 @@ const Assets = () => {
                             <div><label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Receiver Department *</label>
                             <select className="w-full bg-[#0a0a0a] border border-orange-500/50 rounded-lg p-3 text-white text-sm font-bold focus:border-orange-400 outline-none" required value={permitForm.receiver_department} onChange={e => setPermitForm({...permitForm, receiver_department: e.target.value})}>
                                 <option value="" className="text-gray-500">Select Department...</option>
-                                {/* Dynamic Dept List */}
                                 {deptList.filter(d => d !== user.department).map(d => <option key={d} value={d}>{d}</option>)}
                             </select></div>
                             <div><label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Description of Work</label><textarea className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg p-4 text-white text-sm focus:border-orange-500 outline-none h-32 resize-none" placeholder="What work needs to be done?" required value={permitForm.description} onChange={e => setPermitForm({...permitForm, description: e.target.value})}></textarea></div>
@@ -613,6 +872,17 @@ const Assets = () => {
                 </form>
             </div>
         </div>
+      )}
+
+      {/* --- PRINT MODAL (MOVED TO BOTTOM FOR Z-INDEX SAFETY) --- */}
+      {printMode && selectedAsset && (
+          <AssetPrintModal 
+              asset={selectedAsset} 
+              maintenance={maintenanceList} 
+              permits={permits}
+              type={printMode}
+              onClose={() => setPrintMode(null)}
+          />
       )}
     </div>
   );
