@@ -117,6 +117,15 @@ const PrintModal = ({ permit, onClose, asset }) => {
                   <div className="grid grid-cols-2"><div className="p-1 border-r border-black"><strong>Valid From:</strong> {new Date(permit.valid_from).toLocaleString()}</div><div className="p-1"><strong>Valid To:</strong> {new Date(permit.valid_to).toLocaleString()}</div></div>
               </div>
 
+              <div className="border border-black mb-2 text-[10px]">
+                  <div className="p-2 flex items-center justify-center gap-4 bg-gray-50">
+                      <span className="font-bold text-[11px] uppercase tracking-tight text-red-700">Work Completed At:</span>
+                      <span className="font-mono text-xs border-b border-black min-w-[220px] text-center font-bold">
+                          {permit.work_completed_at ? new Date(permit.work_completed_at).toLocaleString() : "_______________________"}
+                      </span>
+                  </div>
+              </div>
+
               <div className="border border-black text-[10px] mt-auto">
                   <div className="bg-gray-200 font-bold p-1 border-b border-black">9. Job Completion & Closure</div>
                   <div className="grid grid-cols-3 text-center h-16"><div className="p-1 border-r border-black pt-8">Returned By (Receiver)</div><div className="p-1 border-r border-black pt-8">Verified By (Issuer)</div><div className="p-1 pt-8">HSE Dept Closure</div></div>

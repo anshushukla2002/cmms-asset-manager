@@ -6,14 +6,13 @@ exports.createPermit = async (req, res) => {
     const { asset_id, description, priority, receiver_name, receiver_department, valid_from, valid_to, nature_of_work, hazards, controls, ppe } = req.body;
     const user = req.user; 
 
-    // Send raw arrays for PostgreSQL text[] columns (Fixed "Malformed Array" error)
     const result = await pool.query(
       `INSERT INTO work_permits 
        (asset_id, description, receiver_name, priority, valid_from, valid_to, 
         nature_of_work, hazards, controls, ppe, 
         issued_by, issuer_department, receiver_department, 
-        status, current_step) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'OPEN', 'OPEN') 
+        status, current_step, created_at) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'OPEN', 'OPEN', NOW()) 
        RETURNING *`,
       [
         asset_id, description, receiver_name, priority, valid_from, valid_to, 
@@ -64,15 +63,17 @@ exports.getPermitById = async (req, res) => {
 // 4. GET ASSET PERMITS
 exports.getAssetPermits = async (req, res) => {
   try {
+    // Handle both assetId (from route) or id (generic)
+    const id = req.params.assetId || req.params.id;
     const result = await pool.query(
       "SELECT * FROM work_permits WHERE asset_id = $1 AND status != 'DELETED' ORDER BY created_at DESC", 
-      [req.params.assetId]
+      [id]
     );
     res.json(result.rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
-// 5. UPDATE STATUS (*** MODIFIED ***)
+// 5. UPDATE STATUS (*** COMPLETED TIME LOGIC ADDED ***)
 exports.updateStatus = async (req, res) => {
     try {
         const { id } = req.params;
@@ -80,15 +81,29 @@ exports.updateStatus = async (req, res) => {
         const user = req.user;
         const logEntry = `\n[${new Date().toLocaleString()}] ${user.username}: ${status} - ${remark || ''}`;
 
-        // LOGIC: If status changes to 'IN PROGRESS', update valid_from to NOW()
-        // This ensures the receiver "Signs" exactly when they click Start Work.
-        if (status === 'IN PROGRESS') {
+        // A. SAFETY CLEARANCE: Freeze Safety Time
+        if (status === 'APPROVED') {
+             await pool.query(
+                "UPDATE work_permits SET status = $1, safety_approved_at = NOW(), remarks = COALESCE(remarks, '') || $2 WHERE id = $3",
+                [status, logEntry, id]
+            );
+        }
+        // B. START WORK: Freeze Start Time
+        else if (status === 'IN PROGRESS') {
             await pool.query(
                 "UPDATE work_permits SET status = $1, valid_from = NOW(), remarks = COALESCE(remarks, '') || $2 WHERE id = $3",
                 [status, logEntry, id]
             );
-        } else {
-            // Normal update for other statuses
+        }
+        // C. COMPLETE JOB: Freeze Completion Time (NEW LOGIC)
+        else if (status === 'COMPLETED') {
+            await pool.query(
+                "UPDATE work_permits SET status = $1, work_completed_at = NOW(), remarks = COALESCE(remarks, '') || $2 WHERE id = $3",
+                [status, logEntry, id]
+            );
+        }
+        // D. OTHER
+        else {
             await pool.query(
                 "UPDATE work_permits SET status = $1, remarks = COALESCE(remarks, '') || $2 WHERE id = $3",
                 [status, logEntry, id]
